@@ -4,7 +4,7 @@ Run GNU Guix System (with Sway and Emacs) on an Android phone, using QEMU inside
 
 ## Status
 
-Experimental. Written from one real setup session. Each step says whether it was verified. Steps marked "unverified" have not been re-run from a clean start yet.
+Experimental. Written from one real setup session. Each step says whether it was verified. Steps marked "unverified" have not been re-run from a clean start yet. The "Verification status" section near the end lists them all together.
 
 ## What you get
 
@@ -22,7 +22,7 @@ The official Guix 1.5.0 AArch64 QEMU image from https://guix.gnu.org/en/download
 
 ## Before you start
 
-- Storage is the main cost. Keep at least 4 GB free in Termux's storage: the image file grows as you use it, and was 3.8 GB after the full setup described here.
+- Storage is the main cost. Keep at least 4 GB free in Termux's storage: the image file grows as you use it, and was 3.8 GB after the full setup described here. A backup (Step 7) needs another copy of that file.
 - Every command below is a single line. Paste it into Termux (or into the guest's console, where a step says so) and press Enter.
 
 ## Step 1: Install Termux and QEMU
@@ -287,9 +287,63 @@ Known issues on the tested phone:
 
 Verification: the contents of the three files, and the automatic start of Sway and Emacs at the tty1 login, were verified on the tested phone (Emacs 30.2). The one-liners above that create the files are unverified, though the exact byte sizes of the start script and `.profile` (96 bytes each) match the tested phone's files. Whether the stock `guest` account already has its own `~/.profile` that this would overwrite is unverified.
 
-## Next steps
+## Step 7: Back up the image, and restore it
 
-Backing up the image, and a troubleshooting section, are coming in the next commits.
+The whole system lives in one file, `guix-system-aarch64.qcow2`. A backup is a plain copy of that file, made while the VM is off. A copy made while the VM runs can be corrupt, so shut down cleanly first (`halt` or `sudo halt`, then wait for "reboot: Power down").
+
+Cost: the copy is the same size as the image (3.8 GB on the tested phone), so it doubles what the image uses. Decide where the copy goes before you start. Putting it in Android's shared storage means it survives uninstalling Termux, which deletes everything in Termux's own home folder (see the unverified note below).
+
+Give Termux access to shared storage (it asks for permission, once):
+
+```
+termux-setup-storage
+```
+
+Make the backup. This writes the checksums of the three files, copies them with the checksum list into a folder in shared storage, then checks the copies against the list:
+
+```
+cd ~ && sha256sum guix-system-aarch64.qcow2 start-guix start-guix-gui > sha256.txt && mkdir -p ~/storage/shared/guix-backup && cp guix-system-aarch64.qcow2 start-guix start-guix-gui sha256.txt ~/storage/shared/guix-backup/ && cd ~/storage/shared/guix-backup && sha256sum -c sha256.txt
+```
+
+Each line should end in `OK`. Copying and checking 3.8 GB takes a while (on the tested phone, checking the backup took about 9 to 15 seconds, and the copy itself longer). If any line says FAILED, the copy is bad: do not rely on it.
+
+To restore after a fresh Termux install (Step 1 first, to get QEMU back): copy the three files back to the home folder and check them there:
+
+```
+cd ~/storage/shared/guix-backup && cp guix-system-aarch64.qcow2 start-guix start-guix-gui sha256.txt ~/ && cd ~ && sha256sum -c sha256.txt
+```
+
+Shared storage does not keep the "executable" mark on files, so start the launchers with `sh ~/start-guix-gui` (as this guide does everywhere), not `~/start-guix-gui`.
+
+Verification: on the tested phone, a backup of the image and the two launchers into shared storage, with a checksum list verified by `sha256sum -c` (three OK), was made. The one-liners above are rebuilt from notes and have not been run as written (unverified). The restore has NOT been tested: the tested phone's Termux was uninstalled to test it, but the restore half had not been run when this was written. Whether the shared-storage backup survives the uninstall intact has not been confirmed either (unverified).
+
+## Troubleshooting and notes
+
+- Slow everything: expected. There is no KVM without root, so QEMU emulates the CPU in software. Waiting is the only fix known here.
+- Pasted logs look scrambled: the serial console redraws long lines. This is harmless; the text is fine.
+- `udevd: no sender credentials received, message ignored` during boot: seen on the tested phone. Probably harmless inside a VM (unverified).
+- `fsck.fat` repairing `/EFI` entries at first boot: the stock image ships with this small error and it is repaired automatically.
+- "Image type X64 can't be loaded on AARCH64 UEFI system" and Tpm2/Tcg2 "Not Found": normal firmware messages.
+- Sway will not start from the text console login: only the graphical (tty1) login has a seat. See Step 6.
+- Download dropped during `guix system reconfigure`: run it again; see the known problem in Step 5.
+- A script says "Permission denied": start it with `sh script-name`, or run `chmod +x script-name` first.
+- The image file grew: expected, since a qcow2 grows as the guest writes data. It was 3.8 GB after the full setup here.
+- Never stop the VM with Ctrl+A then X or by closing Termux. Use `halt`.
+- Do not run `guix system reconfigure /etc/config.scm`: it goes back to XFCE.
+
+## Verification status
+
+This guide was written from one real setup session and has not been re-run from a clean start. Items below are unverified, grouped by step.
+
+- Step 1: a run from a fresh Termux.
+- Step 2: the exact download command; that the file needs no unpacking or renaming; that it is exactly the 1.5.0 release file (the tested phone's image was probably that file, not confirmed); no checksum of the download was compared against an official one.
+- Steps 3 and 4: the `printf` one-liners that create the launchers (the originals were hand-written and 43 bytes longer, probably a shebang); what the stock image shows on the graphical screen.
+- Step 5: the committed `config-sway.scm` with its comments (an earlier version with the same content succeeded); `wget` on the stock image; HTTPS from the guest; the raw GitHub URL; the workaround for dropped downloads (not documented).
+- Step 6: the `printf` one-liners for the three files (their sizes match); whether the stock `guest` account already has a `~/.profile`; the cause of the input lag; why Alt+Shift+e does nothing over AVNC.
+- Step 7: the backup and restore one-liners as written; the restore itself; that the backup survives a Termux uninstall.
+- Overall: the complete guide from a fresh Termux and a fresh image, start to finish.
+
+Until that full run is done, treat this as notes from one working setup, not a tested recipe.
 
 ## Authors
 
