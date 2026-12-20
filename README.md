@@ -222,9 +222,74 @@ Known problem: downloads can drop. On the tested phone, the emacs-pgtk package (
 
 Verification: a reconfigure from an earlier version of this configuration (same content, without the comments in the repository copy) succeeded on the tested phone and produced generation 2. The text committed here, with its comments, has not been run. Whether `wget` exists on the stock generation 1 image, whether HTTPS downloads work from it, and the raw GitHub URL above have not been tested (unverified).
 
+## Step 6: Sway config, autostart, first graphical login
+
+This step makes Sway (with Emacs) start by itself when you log in on the graphical screen. It creates three small files in the home folder of the `guest` user. The `guest` account comes with the image: empty password, member of the groups wheel, netdev, audio and video, and passwordless `sudo`.
+
+Why the graphical screen and not the text console: Sway needs a "seat", the permission to use the screen and input devices. Only the login on the graphical screen (tty1) gets one. The serial console login has none, so Sway cannot start there.
+
+Start the VM with the graphical launcher (acquire the wakelock first):
+
+```
+sh ~/start-guix-gui
+```
+
+In the Termux window, wait for `gnu login:` and log in as `guest` (empty password: just press Enter). The files are created here, as `guest`, not as root.
+
+The Sway config. Alt is the modifier key. Alt+d opens the launcher menu (fuzzel), Alt+Shift+e is meant to quit Sway, and Emacs starts with Sway:
+
+```
+mkdir -p ~/.config/sway && printf '%s\n' 'set $mod Mod1' 'bindsym $mod+d exec fuzzel' 'bindsym $mod+Shift+e exit' 'exec emacs' > ~/.config/sway/config
+```
+
+The start script. It tells Sway to use software rendering (the VM has no real graphics hardware), then replaces the shell with Sway and saves Sway's messages to `sway-start.log`:
+
+```
+printf '%s\n' '#!/bin/sh' 'WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 exec sway > "$HOME/sway-start.log" 2>&1' > ~/start-sway && chmod 755 ~/start-sway
+```
+
+The autostart rule. It runs the start script only for a login on tty1:
+
+```
+printf '%s\n' '# autostart sway on tty1 (login shells only)' 'if [ "$(tty)" = /dev/tty1 ]; then ~/start-sway; fi' > ~/.profile
+```
+
+The stock `~/.bash_profile` already reads `~/.profile`, so nothing else is needed. Check the three files:
+
+```
+cat ~/.config/sway/config ~/start-sway ~/.profile
+```
+
+Now restart the VM so the graphical screen shows a login prompt. Shut down cleanly:
+
+```
+sudo halt
+```
+
+Wait for "reboot: Power down", then start it again:
+
+```
+sh ~/start-guix-gui
+```
+
+Open AVNC and connect to the localhost entry. When a `gnu login:` prompt appears on the AVNC screen (this is tty1), log in as `guest`. Sway starts, and Emacs opens in it. On the tested phone this took roughly 3 to 4 minutes (the author's estimate, not a measurement).
+
+What you will see: Emacs filling the screen, probably with black bars above and below it (Sway's virtual screen does not have the same shape as the phone screen). Alt+d opens fuzzel, a program launcher.
+
+Known issues on the tested phone:
+
+- Input lag of about 3 seconds. The cause was never measured. The Sway log has many libinput "your system is too slow" messages.
+- Alt+Shift+e did nothing over AVNC. The cause is unknown. To leave Sway, shut the VM down from the Termux console with `sudo halt`.
+- Black bars above and below the screen (cosmetic, not fixed).
+- Messages like "<nil> <mouse-1> is undefined" in Emacs's bottom line, probably from touches (unverified).
+- Harmless warnings in `~/sway-start.log` (no output config for Virtual-1, Xwayland fallback, xkbcomp, missing cursor shapes).
+- The system profile on the tested phone has no `dbus-run-session`, `mako`, `swayidle` or `swaylock`. Sway and Emacs started without them.
+
+Verification: the contents of the three files, and the automatic start of Sway and Emacs at the tty1 login, were verified on the tested phone (Emacs 30.2). The one-liners above that create the files are unverified, though the exact byte sizes of the start script and `.profile` (96 bytes each) match the tested phone's files. Whether the stock `guest` account already has its own `~/.profile` that this would overwrite is unverified.
+
 ## Next steps
 
-The Sway configuration, the autostart files and the first graphical login are coming in the next commits.
+Backing up the image, and a troubleshooting section, are coming in the next commits.
 
 ## Authors
 
