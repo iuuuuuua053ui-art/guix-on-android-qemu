@@ -6,6 +6,8 @@ Run GNU Guix System (with Sway and Emacs) on an Android phone, using QEMU inside
 
 Experimental. Written from one real setup session. Each step says whether it was verified. Steps marked "unverified" have not been re-run from a clean start yet. The "Verification status" section near the end lists them all together.
 
+The author deleted the original working image after writing this guide, so the guide was never re-tested against it. The first full run from a fresh Termux will be the first real test.
+
 ## What you get
 
 - Guix System 1.5.0 (AArch64) as a virtual machine started from Termux
@@ -61,10 +63,10 @@ Verification: the image name and URL come from the official download listing. Th
 
 ## Step 3: Create the launcher and boot
 
-Create a launcher script. This writes the QEMU command into a file called `start-guix` in your Termux home folder:
+Create a launcher script. This writes a file called `start-guix` in your Termux home folder: a first line naming the shell, then the QEMU command:
 
 ```
-printf '%s\n' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -nographic -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0' > ~/start-guix
+printf '%s\n' '#!/data/data/com.termux/files/usr/bin/bash' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -nographic -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0' > ~/start-guix
 ```
 
 Check it:
@@ -116,14 +118,14 @@ halt
 
 Wait for "reboot: Power down" and the Termux prompt to return. Do not use Ctrl+A then X: it kills QEMU abruptly and can corrupt the image.
 
-Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The one-liner that creates the script file is unverified. The tested phone used a hand-written file with the same QEMU command. That file was 43 bytes longer than the file this one-liner creates, probably because its first line was a shebang (an inference; the original text was not re-read).
+Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The tested phone used a hand-written file of 279 bytes whose first line is the shell line shown above. The one-liner above was checked in a Linux shell (not in Termux): it produces a 279-byte file with the same SHA-256 hash as that original file. It has not been run in Termux itself (unverified).
 
 ## Step 4: Add the graphical screen
 
 The VM can show a graphical screen over VNC, viewed with an Android VNC app on the same phone. Create a second launcher, `start-guix-gui`. It is the first launcher without `-nographic`, plus a virtual graphics card, USB keyboard and pointer, and a VNC server:
 
 ```
-printf '%s\n' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0 -device virtio-gpu-pci -device qemu-xhci -device usb-kbd -device usb-tablet -vnc 127.0.0.1:0 -serial mon:stdio' > ~/start-guix-gui
+printf '%s\n' '#!/data/data/com.termux/files/usr/bin/bash' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0 -device virtio-gpu-pci -device qemu-xhci -device usb-kbd -device usb-tablet -vnc 127.0.0.1:0 -serial mon:stdio' > ~/start-guix-gui
 ```
 
 Check it:
@@ -162,7 +164,7 @@ Boot messages scroll away in this mode and cannot be scrolled back. To keep a co
 sh ~/start-guix-gui 2>&1 | tee ~/guix-boot.txt
 ```
 
-Verification: the VNC setup and AVNC entry were verified on the tested phone. The launcher command above is rebuilt from the tested phone's notes and has not been re-run from scratch (unverified). The tested phone's original file was 43 bytes longer than the file this command creates, probably because of a shebang line (an inference), so the two are not byte-identical. What the stock image shows on the graphical screen is also unverified.
+Verification: the VNC setup and AVNC entry were verified on the tested phone. The tested phone's original file was 379 bytes. The one-liner above was checked in a Linux shell (not in Termux): it produces a 379-byte file with the same SHA-256 hash as that original file. It has not been run in Termux itself (unverified). What the stock image shows on the graphical screen is also unverified.
 
 ## Step 5: Reconfigure to Sway and Emacs
 
@@ -220,7 +222,7 @@ halt
 
 Known problem: downloads can drop. On the tested phone, the emacs-pgtk package (about 66 MiB) failed twice, partway through its download inside the VM, and Guix does not resume a partial download. The cause is unknown. Running the same reconfigure command again may work. A workaround existed (download the package on the Termux side, serve it to the VM over HTTP at 10.0.2.2, and build with `--substitute-urls`), but the exact commands were not recorded, so it is not documented here yet.
 
-Verification: a reconfigure from an earlier version of this configuration (same content, without the comments in the repository copy) succeeded on the tested phone and produced generation 2. The text committed here, with its comments, has not been run. Whether `wget` exists on the stock generation 1 image, whether HTTPS downloads work from it, and the raw GitHub URL above have not been tested (unverified).
+Verification: a reconfigure from an earlier version of this configuration (same content, without the comments in the repository copy) succeeded on the tested phone and produced generation 2. That earlier file (`config-sway3.scm`) lived only inside the image that was later deleted, so it was never compared with the committed copy. The text committed here, with its comments, has not been run. Whether `wget` exists on the stock generation 1 image, whether HTTPS downloads work from it, and the raw GitHub URL above have not been tested (unverified).
 
 ## Step 6: Sway config, autostart, first graphical login
 
@@ -315,7 +317,7 @@ cd ~/storage/shared/guix-backup && cp guix-system-aarch64.qcow2 start-guix start
 
 Shared storage does not keep the "executable" mark on files, so start the launchers with `sh ~/start-guix-gui` (as this guide does everywhere), not `~/start-guix-gui`.
 
-Verification: on the tested phone, a backup of the image and the two launchers into shared storage, with a checksum list verified by `sha256sum -c` (three OK), was made. The one-liners above are rebuilt from notes and have not been run as written (unverified). The restore has NOT been tested: the tested phone's Termux was uninstalled to test it, but the restore half had not been run when this was written. Whether the shared-storage backup survives the uninstall intact has not been confirmed either (unverified).
+Verification: on the tested phone, a backup of the image and the two launchers into shared storage, with a checksum list verified by `sha256sum -c` (three OK), was made. The one-liners above are rebuilt from notes and have not been run as written (unverified). The restore was NEVER tested: Termux was uninstalled to test it, but the author then deleted the backup image without running the restore. Whether a shared-storage backup survives a Termux uninstall intact was not confirmed either (the files were present afterwards, but the image was not booted from them).
 
 ## Troubleshooting and notes
 
@@ -333,14 +335,14 @@ Verification: on the tested phone, a backup of the image and the two launchers i
 
 ## Verification status
 
-This guide was written from one real setup session and has not been re-run from a clean start. Items below are unverified, grouped by step.
+This guide was written from one real setup session and has not been re-run from a clean start. The original working image was deleted afterwards, so it can no longer be used to check anything. Items below are unverified, grouped by step.
 
 - Step 1: a run from a fresh Termux.
 - Step 2: the exact download command; that the file needs no unpacking or renaming; that it is exactly the 1.5.0 release file (the tested phone's image was probably that file, not confirmed); no checksum of the download was compared against an official one.
-- Steps 3 and 4: the `printf` one-liners that create the launchers (the originals were hand-written and 43 bytes longer, probably a shebang); what the stock image shows on the graphical screen.
-- Step 5: the committed `config-sway.scm` with its comments (an earlier version with the same content succeeded); `wget` on the stock image; HTTPS from the guest; the raw GitHub URL; the workaround for dropped downloads (not documented).
+- Steps 3 and 4: the launcher one-liners were checked in a Linux shell against the hashes of the original files (they match), but have not been run in Termux; what the stock image shows on the graphical screen.
+- Step 5: the committed `config-sway.scm` with its comments (an earlier version with the same content succeeded, but that file was never compared with this one); `wget` on the stock image; HTTPS from the guest; the raw GitHub URL; the workaround for dropped downloads (not documented).
 - Step 6: the `printf` one-liners for the three files (their sizes match); whether the stock `guest` account already has a `~/.profile`; the cause of the input lag; why Alt+Shift+e does nothing over AVNC.
-- Step 7: the backup and restore one-liners as written; the restore itself; that the backup survives a Termux uninstall.
+- Step 7: the backup and restore one-liners as written; the restore itself (never run); that a backup survives a Termux uninstall and then boots.
 - Overall: the complete guide from a fresh Termux and a fresh image, start to finish.
 
 Until that full run is done, treat this as notes from one working setup, not a tested recipe.
