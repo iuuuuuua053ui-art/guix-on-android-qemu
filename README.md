@@ -23,7 +23,7 @@ The official Guix 1.5.0 AArch64 QEMU image from https://guix.gnu.org/en/download
 ## Before you start
 
 - Storage is the main cost. Keep at least 4 GB free in Termux's storage: the image file grows as you use it, and was 3.8 GB after the full setup described here.
-- Every command below is a single line. Paste it into Termux and press Enter.
+- Every command below is a single line. Paste it into Termux (or into the guest's console, where a step says so) and press Enter.
 
 ## Step 1: Install Termux and QEMU
 
@@ -164,9 +164,67 @@ sh ~/start-guix-gui 2>&1 | tee ~/guix-boot.txt
 
 Verification: the VNC setup and AVNC entry were verified on the tested phone. The launcher command above is rebuilt from the tested phone's notes and has not been re-run from scratch (unverified). The tested phone's original file was 43 bytes longer than the file this command creates, probably because of a shebang line (an inference), so the two are not byte-identical. What the stock image shows on the graphical screen is also unverified.
 
+## Step 5: Reconfigure to Sway and Emacs
+
+The stock image boots into Guix System "generation 1" with the XFCE desktop. This step builds "generation 2": the same system with XFCE and its login manager removed, and Sway, swaybg, fuzzel and emacs-pgtk added. The configuration file for this is `config-sway.scm` in this repository. It loads the image's own `/etc/config.scm` and changes it, so do not edit `/etc/config.scm`.
+
+Everything in this step runs inside the VM, as root, on the text console. Start the VM with the first launcher (acquire the wakelock first) and log in as `root`:
+
+```
+sh ~/start-guix
+```
+
+Get the configuration file into the VM:
+
+```
+wget -O /root/config-sway.scm https://raw.githubusercontent.com/iuuuuuua053ui-art/guix-on-android-qemu/main/config-sway.scm
+```
+
+Check what arrived:
+
+```
+cat /root/config-sway.scm
+```
+
+You should see the same text as `config-sway.scm` in this repository.
+
+Ask Guix what it would build and download, without doing it:
+
+```
+guix system build /root/config-sway.scm --dry-run
+```
+
+Then reconfigure:
+
+```
+guix system reconfigure /root/config-sway.scm
+```
+
+On the tested phone this took over an hour (the exact time was not recorded), downloaded about 16 MB, built a few small items, installed the bootloader entry and exited with code 0. Keep the wakelock on and do not close Termux while it runs. It prints little for long stretches; silence does not by itself mean it is stuck.
+
+Check the result:
+
+```
+guix system describe
+```
+
+You should see "Generation 2". Generation 1 is still there, and you can pick it from the GRUB menu at boot if you ever need to go back.
+
+Never run `guix system reconfigure /etc/config.scm`: that is the stock configuration and would switch back to XFCE.
+
+Shut down cleanly:
+
+```
+halt
+```
+
+Known problem: downloads can drop. On the tested phone, the emacs-pgtk package (about 66 MiB) failed twice, partway through its download inside the VM, and Guix does not resume a partial download. The cause is unknown. Running the same reconfigure command again may work. A workaround existed (download the package on the Termux side, serve it to the VM over HTTP at 10.0.2.2, and build with `--substitute-urls`), but the exact commands were not recorded, so it is not documented here yet.
+
+Verification: a reconfigure from an earlier version of this configuration (same content, without the comments in the repository copy) succeeded on the tested phone and produced generation 2. The text committed here, with its comments, has not been run. Whether `wget` exists on the stock generation 1 image, whether HTTPS downloads work from it, and the raw GitHub URL above have not been tested (unverified).
+
 ## Next steps
 
-Sway and Emacs setup is coming in the next commits.
+The Sway configuration, the autostart files and the first graphical login are coming in the next commits.
 
 ## Authors
 
