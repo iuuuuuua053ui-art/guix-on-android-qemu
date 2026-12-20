@@ -118,9 +118,55 @@ Wait for "reboot: Power down" and the Termux prompt to return. Do not use Ctrl+A
 
 Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The one-liner that creates the script file is unverified (the tested phone used a hand-written file with the same command).
 
+## Step 4: Add the graphical screen
+
+The VM can show a graphical screen over VNC, viewed with an Android VNC app on the same phone. Create a second launcher, `start-guix-gui`. It is the first launcher without `-nographic`, plus a virtual graphics card, USB keyboard and pointer, and a VNC server:
+
+```
+printf '%s\n' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0 -device virtio-gpu-pci -device qemu-xhci -device usb-kbd -device usb-tablet -vnc 127.0.0.1:0 -serial mon:stdio' > ~/start-guix-gui
+```
+
+Check it:
+
+```
+cat ~/start-guix-gui
+```
+
+What the new options mean:
+
+- `-device virtio-gpu-pci`: a virtual graphics card
+- `-device qemu-xhci -device usb-kbd -device usb-tablet`: a virtual USB controller with a keyboard and a pointer that works with touch
+- `-vnc 127.0.0.1:0`: a VNC server on port 5900, reachable only from the phone itself
+- `-serial mon:stdio`: keeps your Termux window as the guest's text console while the graphical screen exists
+
+Install AVNC (a VNC viewer) from F-Droid. Open it and add a server:
+
+- Name: localhost
+- Address: localhost
+- Port: 5900
+- No username or password
+
+Start the VM (acquire the wakelock first):
+
+```
+sh ~/start-guix-gui
+```
+
+The Termux window shows the text console, as before. Wait for `gnu login:` there and log in as `root`. Then open AVNC and connect to the localhost entry to see the graphical screen.
+
+Shut down the same way as before: type `halt` in the Termux console and wait for "reboot: Power down".
+
+Boot messages scroll away in this mode and cannot be scrolled back. To keep a copy of them while booting, start it like this instead:
+
+```
+sh ~/start-guix-gui 2>&1 | tee ~/guix-boot.txt
+```
+
+Verification: the VNC setup and AVNC entry were verified on the tested phone. The launcher command above is rebuilt from the tested phone's notes (the file had the same size) and has not been re-run from scratch (unverified). What the stock image shows on the graphical screen is also unverified.
+
 ## Next steps
 
-Graphical screen, Sway and Emacs setup are coming in the next commits.
+Sway and Emacs setup is coming in the next commits.
 
 ## Authors
 
