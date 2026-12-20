@@ -49,7 +49,7 @@ Verification: the package name `qemu-system-aarch64-headless` and the firmware p
 cd ~ && curl -L -o guix-system-aarch64.qcow2 https://ftp.gnu.org/gnu/guix/guix-system-vm-image-1.5.0.aarch64-linux.qcow2
 ```
 
-curl shows its own progress meter. The file is about 1.2 GB. The name `guix-system-aarch64.qcow2` is the one the launcher scripts in the next steps expect.
+curl shows its own progress meter. The file is about 1.2 GB. The name `guix-system-aarch64.qcow2` is the one the launcher script in the next step expects.
 
 Check the file arrived:
 
@@ -59,9 +59,68 @@ ls -lh ~/guix-system-aarch64.qcow2
 
 Verification: the image name and URL come from the official download listing. The exact download command is unverified.
 
+## Step 3: Create the launcher and boot
+
+Create a launcher script. This writes the QEMU command into a file called `start-guix` in your Termux home folder:
+
+```
+printf '%s\n' 'qemu-system-aarch64 -M virt -cpu max -m 2048 -smp 2 -nographic -bios "$PREFIX/share/qemu/edk2-aarch64-code.fd" -drive "file=$HOME/guix-system-aarch64.qcow2,if=virtio,format=qcow2" -netdev user,id=net0 -device virtio-net-pci,netdev=net0' > ~/start-guix
+```
+
+Check it:
+
+```
+cat ~/start-guix
+```
+
+What the options mean:
+
+- `-M virt`: a generic ARM virtual machine board
+- `-cpu max`: emulate the most capable CPU QEMU offers (it is all software emulation)
+- `-m 2048 -smp 2`: 2 GB of RAM and 2 CPU cores for the guest
+- `-nographic`: use your Termux window as the guest's serial console (there is no graphical screen yet)
+- `-bios ...edk2-aarch64-code.fd`: the UEFI firmware the image boots from
+- `-drive ...`: the image file as the guest's disk
+- `-netdev user ... -device virtio-net-pci`: simple NAT networking; the guest can reach the internet, and the host is reachable from the guest at 10.0.2.2
+
+Before a long run, open the Termux notification and tap "Acquire wakelock" so Android does not put Termux to sleep.
+
+Start the VM:
+
+```
+sh ~/start-guix
+```
+
+This takes over the Termux window until the VM shuts down. Expect more than a minute before the login prompt appears. These messages are normal on the first boot:
+
+- "Image type X64 can't be loaded on AARCH64 UEFI system" and Tpm2/Tcg2 "Not Found" lines from the firmware
+- A GRUB menu that boots "GNU Guix 1.5.0" by itself after 5 seconds
+- "Please wait while gathering entropy to generate the key pair; this may take time..."
+- `fsck.fat` reporting and fixing invalid entries on the EFI partition (the image ships with a small error there; it is repaired automatically)
+
+When you see `gnu login:`, type `root` and press Enter. The root account has no password on this image.
+
+To confirm you are in Guix System, run:
+
+```
+guix --version; uname -a; guix system describe
+```
+
+On the tested phone this printed Guix 1.5.0, Linux 6.17.12-gnu aarch64, and "Generation 1" with label "GNU Guix 1.5.0".
+
+Shut the VM down cleanly (always do this, never just close Termux):
+
+```
+halt
+```
+
+Wait for "reboot: Power down" and the Termux prompt to return. Do not use Ctrl+A then X: it kills QEMU abruptly and can corrupt the image.
+
+Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The one-liner that creates the script file is unverified (the tested phone used a hand-written file with the same command).
+
 ## Next steps
 
-Launcher script, first boot and Sway + Emacs setup are coming in the next commits.
+Graphical screen, Sway and Emacs setup are coming in the next commits.
 
 ## Authors
 
