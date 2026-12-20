@@ -116,7 +116,7 @@ halt
 
 Wait for "reboot: Power down" and the Termux prompt to return. Do not use Ctrl+A then X: it kills QEMU abruptly and can corrupt the image.
 
-Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The one-liner that creates the script file is unverified (the tested phone used a hand-written file with the same command).
+Verification: the QEMU command, the boot messages, the root login and the clean `halt` were verified on the tested phone. The one-liner that creates the script file is unverified. The tested phone used a hand-written file with the same QEMU command. That file was 43 bytes longer than the file this one-liner creates, probably because its first line was a shebang (an inference; the original text was not re-read).
 
 ## Step 4: Add the graphical screen
 
@@ -162,7 +162,7 @@ Boot messages scroll away in this mode and cannot be scrolled back. To keep a co
 sh ~/start-guix-gui 2>&1 | tee ~/guix-boot.txt
 ```
 
-Verification: the VNC setup and AVNC entry were verified on the tested phone. The launcher command above is rebuilt from the tested phone's notes (the file had the same size) and has not been re-run from scratch (unverified). What the stock image shows on the graphical screen is also unverified.
+Verification: the VNC setup and AVNC entry were verified on the tested phone. The launcher command above is rebuilt from the tested phone's notes and has not been re-run from scratch (unverified). The tested phone's original file was 43 bytes longer than the file this command creates, probably because of a shebang line (an inference), so the two are not byte-identical. What the stock image shows on the graphical screen is also unverified.
 
 ## Next steps
 
